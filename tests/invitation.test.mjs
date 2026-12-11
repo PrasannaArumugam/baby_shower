@@ -64,18 +64,14 @@ test("only deployed HTTPS Apps Script endpoints are accepted", () => {
   }
 });
 
-function backend(failWrite = false, legacyHeaders = false) {
-  const rows = [[
-    "Received at", "Guest name", "Attending", "Name category",
-    ...(legacyHeaders ? ["Baby one", "Baby two"] : ["Baby name", "Baby two (legacy)"]),
-    "Request ID",
-  ]];
+function backend(failWrite = false) {
+  const rows = [["Received at", "Guest name", "Attending", "Name category", "Baby one", "Baby two", "Request ID"]];
   const errors = [];
   let locked = false;
   const sheet = {
     getLastRow: () => rows.length,
     getRange: (row, column, count, width) => row === 1
-      ? { getValues: () => [rows[0]], setValues: ([values]) => { rows[0] = values; } }
+      ? { getValues: () => [rows[0]] }
       : {
         getValues: () => rows.slice(row - 1, row - 1 + count).map((r) => r.slice(column - 1, column - 1 + width)),
         createTextFinder: (id) => ({ matchEntireCell: () => ({ findNext: () => rows.some((r) => r[6] === id) || null }) }),
@@ -120,13 +116,13 @@ test("backend rejects invalid or automated responses and explicitly reports stor
   assert.equal(failed.locked(), false);
 });
 
-test("backend upgrades legacy response headers without losing existing name suggestions", () => {
-  const app = backend(false, true);
+test("backend keeps existing sheet columns, stores one name in Baby one, and leaves Baby two blank", () => {
+  const app = backend();
   app.rows.push(["Earlier", "Guest", "yes", "boy", "Old name", "Second old name", "old-request-id"]);
   assert.equal(app.post(response).ok, true);
-  assert.equal(app.rows[0][4], "Baby name");
-  assert.equal(app.rows[0][5], "Baby two (legacy)");
-  assert.deepEqual(app.rows[1].slice(4, 6), ["Old name", "Second old name"]);
+  assert.deepEqual(app.rows[0], ["Received at", "Guest name", "Attending", "Name category", "Baby one", "Baby two", "Request ID"]);
+  assert.equal(app.rows[1][4], "Old name");
+  assert.equal(app.rows[1][5], "Second old name");
   assert.equal(app.rows[2][4], "Name One");
   assert.equal(app.rows[2][5], "");
 });

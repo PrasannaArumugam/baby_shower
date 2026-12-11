@@ -1,5 +1,4 @@
-const HEADERS = ["Received at", "Guest name", "Attending", "Name category", "Baby name", "Baby two (legacy)", "Request ID"];
-const LEGACY_HEADERS = ["Received at", "Guest name", "Attending", "Name category", "Baby one", "Baby two", "Request ID"];
+const HEADERS = ["Received at", "Guest name", "Attending", "Name category", "Baby one", "Baby two", "Request ID"];
 const TAB_NAME = "Responses";
 
 function getSpreadsheet_() {
@@ -25,12 +24,9 @@ function setup() {
 
 function checkHeaders_(sheet) {
   const actual = sheet.getRange(1, 1, 1, HEADERS.length).getValues()[0];
-  if (HEADERS.every(function (header, index) { return actual[index] === header; })) return;
-  if (LEGACY_HEADERS.every(function (header, index) { return actual[index] === header; })) {
-    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
-    return;
+  if (!HEADERS.every(function (header, index) { return actual[index] === header; })) {
+    throw new Error("The Responses tab has unexpected headers. Restore the original headers.");
   }
-  throw new Error("The Responses tab has unexpected headers. Restore the original headers.");
 }
 
 function validate_(data) {
