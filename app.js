@@ -76,7 +76,7 @@ function setLanguage(nextLanguage) {
   document.querySelectorAll("[data-language]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.language === language));
   });
-  const artwork = document.querySelector(".twins-art");
+  const artwork = document.querySelector(".baby-art");
   artwork.src = copy.artSource;
   artwork.alt = copy.artAlt;
   if (currentStatus) showStatus(currentStatus.key, currentStatus.state);
@@ -108,7 +108,7 @@ form.addEventListener("submit", async (event) => {
     return;
   }
   const data = Object.fromEntries(new FormData(form));
-  for (const key of ["guestName", "babyOne", "babyTwo"]) data[key] = data[key].trim();
+  for (const key of ["guestName", "babyName"]) data[key] = data[key].trim();
   const validation = validateResponse(data);
   if (validation) {
     showStatus(validation, "error");

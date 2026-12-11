@@ -31,7 +31,7 @@ jobs:
         run: |
           mkdir -p _site/assets
           cp index.html styles.css app.js config.js lib.mjs translations.mjs _site/
-          cp assets/twins.png assets/south-indian-couple.png assets/tamil-canopy.webp assets/tamil-column-left.webp assets/tamil-column-right.webp _site/assets/
+          cp assets/baby.png assets/south-indian-couple.png assets/tamil-canopy.webp assets/tamil-column-left.webp assets/tamil-column-right.webp _site/assets/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

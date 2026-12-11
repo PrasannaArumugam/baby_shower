@@ -1,4 +1,5 @@
-const HEADERS = ["Received at", "Guest name", "Attending", "Name category", "Baby one", "Baby two", "Request ID"];
+const HEADERS = ["Received at", "Guest name", "Attending", "Name category", "Baby name", "Baby two (legacy)", "Request ID"];
+const LEGACY_HEADERS = ["Received at", "Guest name", "Attending", "Name category", "Baby one", "Baby two", "Request ID"];
 const TAB_NAME = "Responses";
 
 function getSpreadsheet_() {
@@ -24,9 +25,12 @@ function setup() {
 
 function checkHeaders_(sheet) {
   const actual = sheet.getRange(1, 1, 1, HEADERS.length).getValues()[0];
-  if (HEADERS.some(function (header, index) { return actual[index] !== header; })) {
-    throw new Error("The Responses tab has unexpected headers. Restore the original headers.");
+  if (HEADERS.every(function (header, index) { return actual[index] === header; })) return;
+  if (LEGACY_HEADERS.every(function (header, index) { return actual[index] === header; })) {
+    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+    return;
   }
+  throw new Error("The Responses tab has unexpected headers. Restore the original headers.");
 }
 
 function validate_(data) {
@@ -35,7 +39,7 @@ function validate_(data) {
   if (typeof data.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.requestId)) {
     throw new Error("Invalid request ID.");
   }
-  [["guestName", 100], ["babyOne", 80], ["babyTwo", 80]].forEach(function (field) {
+  [["guestName", 100], ["babyName", 80]].forEach(function (field) {
     if (typeof data[field[0]] !== "string" || !data[field[0]].trim() || data[field[0]].trim().length > field[1]) {
       throw new Error("Invalid name field.");
     }
@@ -71,7 +75,7 @@ function doPost(event) {
     if (!existing) {
       sheet.appendRow([
         new Date(), safeCell_(data.guestName), data.attendance, data.gender,
-        safeCell_(data.babyOne), safeCell_(data.babyTwo), data.requestId,
+        safeCell_(data.babyName), "", data.requestId,
       ]);
       SpreadsheetApp.flush();
     }

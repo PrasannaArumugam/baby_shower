@@ -8,7 +8,7 @@ import { translations } from "../translations.mjs";
 const eventDate = "2027-01-20T10:30:00+05:30";
 const response = {
   guestName: "Guest", attendance: "yes", gender: "girl",
-  babyOne: "Name One", babyTwo: "Name Two",
+  babyName: "Name One",
   requestId: "7d0f9f8c-f5b0-4b89-9d62-2da6af451150",
 };
 
@@ -23,7 +23,7 @@ test("countdown uses IST correctly, rolls over and stops at zero", () => {
 test("both attendance choices and Tamil names are accepted; missing or invalid fields are rejected", () => {
   assert.equal(validateResponse(response), "");
   assert.equal(validateResponse({ ...response, attendance: "no", guestName: "நிவேதா" }), "");
-  for (const change of [{ guestName: " " }, { guestName: "a".repeat(101) }, { attendance: "" }, { gender: "other" }, { babyOne: "" }, { babyTwo: "x".repeat(81) }]) {
+  for (const change of [{ guestName: " " }, { guestName: "a".repeat(101) }, { attendance: "" }, { gender: "other" }, { babyName: "" }, { babyName: "x".repeat(81) }]) {
     assert.notEqual(validateResponse({ ...response, ...change }), "");
   }
 });
@@ -31,14 +31,14 @@ test("both attendance choices and Tamil names are accepted; missing or invalid f
 test("both languages render every invitation binding and validation error", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const keys = [...html.matchAll(/data-i18n(?:-placeholder|-aria-label|-title)?="([^"]+)"/g)].map((match) => match[1]);
-  for (const change of [{ guestName: "" }, { attendance: "" }, { gender: "" }, { babyTwo: "" }]) {
+  for (const change of [{ guestName: "" }, { attendance: "" }, { gender: "" }, { babyName: "" }]) {
     keys.push(validateResponse({ ...response, ...change }));
   }
   for (const copy of Object.values(translations)) {
     for (const key of keys) {
       assert.equal(typeof copy[key], "string", `Missing translation for ${key}`);
     }
-    for (const change of [{ guestName: "" }, { attendance: "" }, { gender: "" }, { babyTwo: "" }]) {
+    for (const change of [{ guestName: "" }, { attendance: "" }, { gender: "" }, { babyName: "" }]) {
       assert.ok(copy[validateResponse({ ...response, ...change })].trim());
     }
     assert.ok(readFileSync(new URL(`../${copy.artSource}`, import.meta.url)).length > 0, `Missing artwork for ${copy.pageTitle}`);
@@ -64,14 +64,18 @@ test("only deployed HTTPS Apps Script endpoints are accepted", () => {
   }
 });
 
-function backend(failWrite = false) {
-  const rows = [["Received at", "Guest name", "Attending", "Name category", "Baby one", "Baby two", "Request ID"]];
+function backend(failWrite = false, legacyHeaders = false) {
+  const rows = [[
+    "Received at", "Guest name", "Attending", "Name category",
+    ...(legacyHeaders ? ["Baby one", "Baby two"] : ["Baby name", "Baby two (legacy)"]),
+    "Request ID",
+  ]];
   const errors = [];
   let locked = false;
   const sheet = {
     getLastRow: () => rows.length,
     getRange: (row, column, count, width) => row === 1
-      ? { getValues: () => [rows[0]] }
+      ? { getValues: () => [rows[0]], setValues: ([values]) => { rows[0] = values; } }
       : {
         getValues: () => rows.slice(row - 1, row - 1 + count).map((r) => r.slice(column - 1, column - 1 + width)),
         createTextFinder: (id) => ({ matchEntireCell: () => ({ findNext: () => rows.some((r) => r[6] === id) || null }) }),
@@ -93,9 +97,10 @@ function backend(failWrite = false) {
 
 test("backend stores fields, neutralizes formulas, and deduplicates retries", () => {
   const app = backend();
-  assert.equal(app.post({ ...response, guestName: "=IMPORTXML()", babyOne: "+formula" }).ok, true);
+  assert.equal(app.post({ ...response, guestName: "=IMPORTXML()", babyName: "+formula" }).ok, true);
   assert.equal(app.rows[1][1], "'=IMPORTXML()");
   assert.equal(app.rows[1][4], "'+formula");
+  assert.equal(app.rows[1][5], "");
   assert.equal(app.rows[1][2], "yes");
   assert.equal(app.rows[1][3], "girl");
   assert.equal(app.post(response).ok, true);
@@ -105,7 +110,7 @@ test("backend stores fields, neutralizes formulas, and deduplicates retries", ()
 
 test("backend rejects invalid or automated responses and explicitly reports storage errors", () => {
   const app = backend();
-  for (const data of [{ ...response, gender: "" }, { ...response, website: "spam" }, { ...response, requestId: "bad" }, { ...response, babyTwo: " " }]) {
+  for (const data of [{ ...response, gender: "" }, { ...response, website: "spam" }, { ...response, requestId: "bad" }, { ...response, babyName: " " }]) {
     assert.equal(app.post(data).ok, false);
   }
   assert.equal(app.rows.length, 1);
@@ -113,6 +118,17 @@ test("backend rejects invalid or automated responses and explicitly reports stor
   assert.equal(failed.post(response).ok, false);
   assert.equal(failed.errors.length, 1);
   assert.equal(failed.locked(), false);
+});
+
+test("backend upgrades legacy response headers without losing existing name suggestions", () => {
+  const app = backend(false, true);
+  app.rows.push(["Earlier", "Guest", "yes", "boy", "Old name", "Second old name", "old-request-id"]);
+  assert.equal(app.post(response).ok, true);
+  assert.equal(app.rows[0][4], "Baby name");
+  assert.equal(app.rows[0][5], "Baby two (legacy)");
+  assert.deepEqual(app.rows[1].slice(4, 6), ["Old name", "Second old name"]);
+  assert.equal(app.rows[2][4], "Name One");
+  assert.equal(app.rows[2][5], "");
 });
 
 test("RSVP results include all saved selections, including declines, without exposing guest details or counting retries twice", () => {

@@ -17,10 +17,8 @@ export function validateResponse(data) {
   }
   if (!["yes", "no"].includes(data.attendance)) return "attendanceError";
   if (!["boy", "girl"].includes(data.gender)) return "genderError";
-  for (const key of ["babyOne", "babyTwo"]) {
-    if (typeof data[key] !== "string" || !data[key].trim() || data[key].trim().length > 80) {
-      return "babyNamesError";
-    }
+  if (typeof data.babyName !== "string" || !data.babyName.trim() || data.babyName.trim().length > 80) {
+    return "babyNameError";
   }
   return "";
 }
